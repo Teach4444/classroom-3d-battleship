@@ -5,8 +5,8 @@ const SIZE = 10;
 const LEVELS = 2;
 const LEVEL_GAP = 1.35;
 const SHIPS = [
-  { name: 'Carrier', size: 5, canBeTall: true },
-  { name: 'Battleship', size: 4, canBeTall: true },
+  { name: 'Carrier', size: 5, tall: true },
+  { name: 'Battleship', size: 4, tall: true },
   { name: 'Cruiser', size: 3 },
   { name: 'Submarine', size: 3 },
   { name: 'Destroyer', size: 2 },
@@ -14,7 +14,7 @@ const SHIPS = [
 const AXES = ['X', 'Y', 'Z'];
 const state = {
   phase: 'setup', setupPlayer: 0, player: 0, axisIndex: 0, shipIndex: 0,
-  tall: false, players: [makePlayer(), makePlayer()], hover: null,
+  players: [makePlayer(), makePlayer()], hover: null,
   pendingAction: null, pendingPlayer: null,
 };
 function makePlayer() {
@@ -154,7 +154,7 @@ function updatePreview() {
   if (state.phase !== 'setup' || !state.hover || state.shipIndex >= SHIPS.length) return;
   const ship = SHIPS[state.shipIndex];
   const axis = AXES[state.axisIndex];
-  const tall = state.tall && ship.canBeTall;
+  const tall = Boolean(ship.tall);
   const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   if (!points) return;
   const valid = canPlace(state.setupPlayer, state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
@@ -164,24 +164,22 @@ function placeShip(x, y, z) {
   const ship = SHIPS[state.shipIndex];
   if (!ship) return;
   const axis = AXES[state.axisIndex];
-  const tall = state.tall && ship.canBeTall;
+  const tall = Boolean(ship.tall);
   if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis, tall)) {
-    toast(tall && axis === 'Y' ? 'Tall mode spans both levels; choose X or Z for the ship direction.' : 'That ship will not fit there');
+    toast(tall && axis === 'Y' ? 'Carrier and Battleship occupy both levels; choose X or Z for their direction.' : 'That ship will not fit there');
     return;
   }
   const shipCells = candidateCells(x, y, z, ship.size, axis, tall);
   state.players[state.setupPlayer].ships.push({ ...ship, axis, tall, cells: shipCells, hits: 0 });
   drawShips(state.setupPlayer);
   state.shipIndex++;
-  state.tall = false;
   renderShipList();
-  updateTallButton();
   if (state.shipIndex === SHIPS.length) {
     document.querySelector('#setupMessage').textContent = 'All ships placed! Press Ready when you are set.';
     document.querySelector('#readyBtn').disabled = false;
   } else {
     const nextShip = SHIPS[state.shipIndex];
-    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes). Choose X, Y, or Z.`;
+    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes${nextShip.tall ? ', 2 levels high' : ''}). Choose X, Y, or Z.`;
   }
   updatePreview();
 }
@@ -207,7 +205,6 @@ function makeShipModel(ship) {
   const alongX = ship.axis === 'X';
   const length = ship.size * 0.78;
   if (ship.tall) {
-    // Tall Carrier/Battleship hull occupies playable cells on both Y levels.
     const hullSize = alongX ? [length, 1.86, 0.68] : [0.68, 1.86, length];
     addShipPart(group, new THREE.BoxGeometry(...hullSize), hull, [0, 0, 0]);
     for (const level of [-0.66, 0.66]) {
@@ -295,7 +292,7 @@ function renderShipList() {
   SHIPS.forEach((ship, index) => {
     const item = document.createElement('div');
     item.className = `ship-chip${index < state.shipIndex ? ' done' : index === state.shipIndex ? ' active' : ''}`;
-    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}`;
+    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}${ship.tall ? ' · 2 levels' : ''}`;
     list.appendChild(item);
   });
   document.querySelector('#setupProgress').style.setProperty('--progress', `${(state.shipIndex / SHIPS.length) * 100}%`);
@@ -354,21 +351,9 @@ function updateAxisButton() {
   const axis = AXES[state.axisIndex];
   document.querySelector('#axisBtn').textContent = `Length direction: ${axis} ${axis === 'X' ? '→' : axis === 'Y' ? '↕' : '↗'}`;
 }
-function updateTallButton() {
-  const ship = SHIPS[state.shipIndex];
-  const button = document.querySelector('#tallBtn');
-  button.classList.toggle('hidden', !ship?.canBeTall);
-  button.textContent = `Height: ${state.tall ? '2 levels' : '1 level'}`;
-  button.setAttribute('aria-pressed', String(state.tall));
-}
 document.querySelector('#axisBtn').addEventListener('click', () => {
   state.axisIndex = (state.axisIndex + 1) % AXES.length;
   updateAxisButton();
-  updatePreview();
-});
-document.querySelector('#tallBtn').addEventListener('click', () => {
-  state.tall = !state.tall;
-  updateTallButton();
   updatePreview();
 });
 document.querySelector('#readyBtn').addEventListener('click', () => {
@@ -395,15 +380,13 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.setupPlayer = 1;
     state.shipIndex = 0;
     state.axisIndex = 0;
-    state.tall = false;
     state.phase = 'setup';
     document.querySelector('#setupPanel').classList.remove('hidden');
     document.querySelector('#setupTitle').textContent = 'Captain 2, place your ships';
-    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.';
+    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship are 2 levels high.';
     document.querySelector('#readyBtn').disabled = true;
     renderShipList();
     updateAxisButton();
-    updateTallButton();
     resetPreview();
     return;
   }
@@ -437,7 +420,6 @@ window.addEventListener('resize', resize);
 resize();
 renderShipList();
 updateAxisButton();
-updateTallButton();
 function animate() {
   window.requestAnimationFrame(animate);
   controls.update();
