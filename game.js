@@ -5,17 +5,17 @@ const SIZE = 10;
 const LEVELS = 2;
 const LEVEL_GAP = 1.35;
 const SHIPS = [
-  { name: 'Carrier', size: 5 },
-  { name: 'Battleship', size: 4 },
+  { name: 'Carrier', size: 5, canBeTall: true },
+  { name: 'Battleship', size: 4, canBeTall: true },
   { name: 'Cruiser', size: 3 },
   { name: 'Submarine', size: 3 },
   { name: 'Destroyer', size: 2 },
 ];
 const AXES = ['X', 'Y', 'Z'];
-const TOTAL_CUBES = SHIPS.reduce((sum, ship) => sum + ship.size, 0);
 const state = {
   phase: 'setup', setupPlayer: 0, player: 0, axisIndex: 0, shipIndex: 0,
-  players: [makePlayer(), makePlayer()], hover: null, pendingAction: null, pendingPlayer: null,
+  tall: false, players: [makePlayer(), makePlayer()], hover: null,
+  pendingAction: null, pendingPlayer: null,
 };
 function makePlayer() {
   return { ships: [], shots: Array.from({ length: LEVELS }, () => Array.from({ length: SIZE }, () => Array(SIZE).fill(null))) };
@@ -23,7 +23,6 @@ function makePlayer() {
 function cellKey(x, y, z) { return `${x},${y},${z}`; }
 function worldY(level) { return (level - (LEVELS - 1) / 2) * LEVEL_GAP; }
 function cellIndex(x, y, z) { return y * SIZE * SIZE + z * SIZE + x; }
-
 const canvas = document.querySelector('#board');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -67,10 +66,7 @@ for (let y = 0; y < LEVELS; y++) {
       cells.push(mesh);
     }
   }
-  const platform = new THREE.Mesh(
-    new THREE.BoxGeometry(10.4, 0.2, 10.4),
-    new THREE.MeshStandardMaterial({ color: y === 0 ? 0x356b82 : 0x27566e, roughness: 0.68 }),
-  );
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.2, 10.4), new THREE.MeshStandardMaterial({ color: y === 0 ? 0x356b82 : 0x27566e, roughness: 0.68 }));
   platform.position.set(0, worldY(y) - 0.13, 0);
   platform.receiveShadow = true;
   boardGroup.add(platform);
@@ -131,17 +127,24 @@ function resetPreview() {
     cell.material.color.set(hit ? '#ef596f' : miss ? '#cde7f0' : '#77c7df');
   }
 }
-function candidateCells(x, y, z, size, axis) {
+function candidateCells(x, y, z, size, axis, tall = false) {
+  if (tall && axis === 'Y') return null;
   const result = [];
   for (let step = 0; step < size; step++) {
-    const point = { x: x + (axis === 'X' ? step : 0), y: y + (axis === 'Y' ? step : 0), z: z + (axis === 'Z' ? step : 0) };
-    if (point.x >= SIZE || point.y >= LEVELS || point.z >= SIZE) return null;
-    result.push(point);
+    const point = { x: x + (axis === 'X' ? step : 0), y, z: z + (axis === 'Z' ? step : 0) };
+    if (point.x >= SIZE || point.z >= SIZE || point.y < 0 || point.y >= LEVELS) return null;
+    if (tall) {
+      for (let level = 0; level < LEVELS; level++) result.push({ x: point.x, y: level, z: point.z });
+    } else {
+      const placed = { ...point, y: axis === 'Y' ? y + step : y };
+      if (placed.y >= LEVELS) return null;
+      result.push(placed);
+    }
   }
   return result;
 }
-function canPlace(player, x, y, z, size, axis) {
-  const points = candidateCells(x, y, z, size, axis);
+function canPlace(player, x, y, z, size, axis, tall = false) {
+  const points = candidateCells(x, y, z, size, axis, tall);
   if (!points) return false;
   const occupied = new Set(state.players[player].ships.flatMap((ship) => ship.cells.map((cell) => cellKey(cell.x, cell.y, cell.z))));
   return points.every((point) => !occupied.has(cellKey(point.x, point.y, point.z)));
@@ -151,24 +154,28 @@ function updatePreview() {
   if (state.phase !== 'setup' || !state.hover || state.shipIndex >= SHIPS.length) return;
   const ship = SHIPS[state.shipIndex];
   const axis = AXES[state.axisIndex];
-  const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis);
-  const valid = canPlace(state.setupPlayer, state.hover.x, state.hover.y, state.hover.z, ship.size, axis);
+  const tall = state.tall && ship.canBeTall;
+  const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   if (!points) return;
+  const valid = canPlace(state.setupPlayer, state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   for (const point of points) cells[cellIndex(point.x, point.y, point.z)].material.color.set(valid ? '#ffd166' : '#ef596f');
 }
 function placeShip(x, y, z) {
   const ship = SHIPS[state.shipIndex];
   if (!ship) return;
   const axis = AXES[state.axisIndex];
-  if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis)) {
-    toast(axis === 'Y' && ship.size > LEVELS ? 'That ship is too long to fit between the 2 levels. Choose X or Z.' : 'That ship will not fit there');
+  const tall = state.tall && ship.canBeTall;
+  if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis, tall)) {
+    toast(tall && axis === 'Y' ? 'Tall mode spans both levels; choose X or Z for the ship direction.' : 'That ship will not fit there');
     return;
   }
-  const shipCells = candidateCells(x, y, z, ship.size, axis);
-  state.players[state.setupPlayer].ships.push({ ...ship, axis, cells: shipCells, hits: 0 });
+  const shipCells = candidateCells(x, y, z, ship.size, axis, tall);
+  state.players[state.setupPlayer].ships.push({ ...ship, axis, tall, cells: shipCells, hits: 0 });
   drawShips(state.setupPlayer);
   state.shipIndex++;
+  state.tall = false;
   renderShipList();
+  updateTallButton();
   if (state.shipIndex === SHIPS.length) {
     document.querySelector('#setupMessage').textContent = 'All ships placed! Press Ready when you are set.';
     document.querySelector('#readyBtn').disabled = false;
@@ -196,36 +203,55 @@ function makeShipModel(ship) {
   const deck = new THREE.MeshStandardMaterial({ color: ship.name === 'Carrier' ? 0xa6b2b1 : 0x718990, roughness: 0.5 });
   const cabin = new THREE.MeshStandardMaterial({ color: 0xe7e2ca, roughness: 0.52 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x263e4d, roughness: 0.48, metalness: 0.18 });
-  const length = points.length * 0.78;
   const alongY = ship.axis === 'Y';
   const alongX = ship.axis === 'X';
-  const hullSize = alongY ? [0.68, Math.max(0.9, length), 0.68] : alongX ? [length, 0.62, 0.68] : [0.68, 0.62, length];
-  addShipPart(group, new THREE.BoxGeometry(...hullSize), hull, [0, 0, 0]);
-  if (alongY) {
-    // Distinct bridge pieces on both levels make a vertical ship visibly occupy Y.
-    for (const point of points) {
-      const offset = (worldY(point.y) - center.y) * 0.72;
-      addShipPart(group, new THREE.BoxGeometry(0.48, 0.28, 0.48), deck, [0, offset, 0]);
-      addShipPart(group, new THREE.BoxGeometry(0.24, 0.23, 0.24), cabin, [0, offset + 0.22, 0]);
+  const length = ship.size * 0.78;
+  if (ship.tall) {
+    // Tall Carrier/Battleship hull occupies playable cells on both Y levels.
+    const hullSize = alongX ? [length, 1.86, 0.68] : [0.68, 1.86, length];
+    addShipPart(group, new THREE.BoxGeometry(...hullSize), hull, [0, 0, 0]);
+    for (const level of [-0.66, 0.66]) {
+      const deckSize = alongX ? [length - 0.12, 0.12, 0.62] : [0.62, 0.12, length - 0.12];
+      addShipPart(group, new THREE.BoxGeometry(...deckSize), deck, [0, level, 0]);
     }
-  } else {
-    const deckSize = alongX ? [Math.max(0.65, length - 0.14), 0.12, 0.58] : [0.58, 0.12, Math.max(0.65, length - 0.14)];
-    addShipPart(group, new THREE.BoxGeometry(...deckSize), deck, [0, 0.37, 0]);
-    addShipPart(group, new THREE.BoxGeometry(0.55, 0.48, 0.46), cabin, [0, 0.65, 0]);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.4, 8), dark);
-    mast.position.set(0, 1.08, 0);
+    addShipPart(group, new THREE.BoxGeometry(0.62, 0.48, 0.5), cabin, [0, 0.18, 0]);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.42, 8), dark);
+    mast.position.set(0, 0.64, 0);
     mast.castShadow = true;
     group.add(mast);
-    if (ship.name === 'Battleship' || ship.name === 'Cruiser') {
-      for (const offset of [-0.28, 0.28]) {
+    if (ship.name === 'Battleship') {
+      for (const side of [-0.27, 0.27]) {
         const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.14, 10), dark);
-        turret.position.set(alongX ? offset : 0, 0.54, alongX ? 0 : offset);
+        turret.position.set(alongX ? side : 0, 0.83, alongX ? 0 : side);
         turret.castShadow = true;
         group.add(turret);
       }
+    } else {
+      addShipPart(group, new THREE.BoxGeometry(alongX ? length * 0.68 : 0.76, 0.04, alongX ? 0.04 : length * 0.68), cabin, [0, 0.77, 0]);
     }
-    if (ship.name === 'Carrier') addShipPart(group, new THREE.BoxGeometry(alongX ? length * 0.7 : 0.76, 0.04, alongX ? 0.04 : length * 0.7), cabin, [0, 0.45, 0]);
-    if (ship.name === 'Submarine') addShipPart(group, new THREE.BoxGeometry(0.48, 0.4, 0.42), deck, [0, 0.62, 0]);
+  } else {
+    const hullSize = alongY ? [0.68, Math.max(0.9, length), 0.68] : alongX ? [length, 0.62, 0.68] : [0.68, 0.62, length];
+    addShipPart(group, new THREE.BoxGeometry(...hullSize), hull, [0, 0, 0]);
+    if (alongY) {
+      for (const point of points) {
+        const offset = (worldY(point.y) - center.y) * 0.72;
+        addShipPart(group, new THREE.BoxGeometry(0.48, 0.28, 0.48), deck, [0, offset, 0]);
+      }
+    } else {
+      const deckSize = alongX ? [Math.max(0.65, length - 0.14), 0.12, 0.58] : [0.58, 0.12, Math.max(0.65, length - 0.14)];
+      addShipPart(group, new THREE.BoxGeometry(...deckSize), deck, [0, 0.37, 0]);
+      addShipPart(group, new THREE.BoxGeometry(0.55, 0.48, 0.46), cabin, [0, 0.65, 0]);
+      if (ship.name === 'Battleship' || ship.name === 'Cruiser') {
+        for (const offset of [-0.28, 0.28]) {
+          const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.14, 10), dark);
+          turret.position.set(alongX ? offset : 0, 0.54, alongX ? 0 : offset);
+          turret.castShadow = true;
+          group.add(turret);
+        }
+      }
+      if (ship.name === 'Carrier') addShipPart(group, new THREE.BoxGeometry(alongX ? length * 0.7 : 0.76, 0.04, alongX ? 0.04 : length * 0.7), cabin, [0, 0.45, 0]);
+      if (ship.name === 'Submarine') addShipPart(group, new THREE.BoxGeometry(0.48, 0.4, 0.42), deck, [0, 0.62, 0]);
+    }
   }
   group.position.copy(center);
   return group;
@@ -257,10 +283,7 @@ function drawShots(player) {
     cell.userData.hit = shot === 'hit';
     cell.userData.miss = shot === 'miss';
     cell.material.color.set(shot === 'hit' ? '#ef596f' : '#cde7f0');
-    const marker = new THREE.Mesh(
-      new THREE.SphereGeometry(shot === 'hit' ? 0.29 : 0.23, 18, 18),
-      new THREE.MeshStandardMaterial({ color: shot === 'hit' ? '#7f1d31' : '#1783b5', emissive: shot === 'hit' ? '#8f2237' : '#06394f' }),
-    );
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(shot === 'hit' ? 0.29 : 0.23, 18, 18), new THREE.MeshStandardMaterial({ color: shot === 'hit' ? '#7f1d31' : '#1783b5', emissive: shot === 'hit' ? '#8f2237' : '#06394f' }));
     marker.position.set(x - 4.5, worldY(y) + 0.22, z - 4.5);
     boardGroup.add(marker);
     markerMeshes.push(marker);
@@ -329,11 +352,23 @@ function endGame() {
 }
 function updateAxisButton() {
   const axis = AXES[state.axisIndex];
-  document.querySelector('#axisBtn').textContent = `Placement axis: ${axis} ${axis === 'X' ? '→' : axis === 'Y' ? '↕' : '↗'}`;
+  document.querySelector('#axisBtn').textContent = `Length direction: ${axis} ${axis === 'X' ? '→' : axis === 'Y' ? '↕' : '↗'}`;
+}
+function updateTallButton() {
+  const ship = SHIPS[state.shipIndex];
+  const button = document.querySelector('#tallBtn');
+  button.classList.toggle('hidden', !ship?.canBeTall);
+  button.textContent = `Height: ${state.tall ? '2 levels' : '1 level'}`;
+  button.setAttribute('aria-pressed', String(state.tall));
 }
 document.querySelector('#axisBtn').addEventListener('click', () => {
   state.axisIndex = (state.axisIndex + 1) % AXES.length;
   updateAxisButton();
+  updatePreview();
+});
+document.querySelector('#tallBtn').addEventListener('click', () => {
+  state.tall = !state.tall;
+  updateTallButton();
   updatePreview();
 });
 document.querySelector('#readyBtn').addEventListener('click', () => {
@@ -360,13 +395,15 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.setupPlayer = 1;
     state.shipIndex = 0;
     state.axisIndex = 0;
+    state.tall = false;
     state.phase = 'setup';
     document.querySelector('#setupPanel').classList.remove('hidden');
     document.querySelector('#setupTitle').textContent = 'Captain 2, place your ships';
-    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Change the placement axis before placing.';
+    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.';
     document.querySelector('#readyBtn').disabled = true;
     renderShipList();
     updateAxisButton();
+    updateTallButton();
     resetPreview();
     return;
   }
@@ -400,6 +437,7 @@ window.addEventListener('resize', resize);
 resize();
 renderShipList();
 updateAxisButton();
+updateTallButton();
 function animate() {
   window.requestAnimationFrame(animate);
   controls.update();

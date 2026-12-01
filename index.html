@@ -15,60 +15,53 @@
       <div class="brand"><span>⚓</span><div><h1>Sea Battle 3D</h1><p>Two-player classroom game · 10 × 2 × 10</p></div></div>
       <button id="helpBtn" class="icon-button" type="button" aria-label="How to play">?</button>
     </header>
-
     <section id="screen" aria-live="polite">
       <div id="setupPanel" class="panel">
         <div id="setupProgress" class="progress"></div>
         <h2 id="setupTitle">Captain 1, place your ships</h2>
-        <p id="setupMessage">Choose a cube. Ships cannot overlap. Change the placement axis before placing.</p>
+        <p id="setupMessage">Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.</p>
         <div class="ship-list" id="shipList"></div>
         <div class="controls">
-          <button id="axisBtn" class="secondary" type="button">Placement axis: X →</button>
+          <button id="axisBtn" class="secondary" type="button">Length direction: X →</button>
+          <button id="tallBtn" class="secondary hidden" type="button" aria-pressed="false">Height: 1 level</button>
           <button id="readyBtn" class="primary" type="button" disabled>Ready — hide my ships</button>
         </div>
         <p class="axis-help">X = across · Y = between the 2 levels · Z = away from you</p>
       </div>
-
       <div id="gamePanel" class="panel hidden">
         <div class="turn-banner" id="turnBanner">Captain 1's turn</div>
         <p id="gameMessage">Choose a cube to fire at.</p>
-        <div class="scoreboard"><span id="p1Score">Captain 1: 17 hits to win</span><span id="p2Score">Captain 2: 17 hits to win</span></div>
+        <div class="scoreboard"><span id="p1Score">Captain 1: sink all ship cubes</span><span id="p2Score">Captain 2: sink all ship cubes</span></div>
       </div>
-
       <div id="passPanel" class="panel hidden">
         <div class="pass-icon">🙈</div>
         <h2 id="passTitle">Pass to Captain 1</h2>
         <p id="passMessage">Look away while the other captain takes their turn.</p>
         <button id="passBtn" class="primary large" type="button">I'm ready</button>
       </div>
-
       <div id="endPanel" class="panel hidden">
         <div class="trophy">🏆</div>
         <h2 id="winnerTitle">Captain 1 wins!</h2>
-        <p>All enemy ships were sunk.</p>
+        <p>All enemy ship cubes were hit.</p>
         <button id="restartBtn" class="primary large" type="button">Play again</button>
       </div>
     </section>
-
-    <div id="boardWrap"><canvas id="board" aria-label="Two-level 3D Battleship board"></canvas>
-      <div id="toast" class="toast hidden"></div>
-    </div>
+    <div id="boardWrap"><canvas id="board" aria-label="Two-level 3D Battleship board"></canvas><div id="toast" class="toast hidden"></div></div>
   </main>
-
   <dialog id="helpDialog">
     <form method="dialog">
       <h2>How to play 3D Sea Battle</h2>
       <ol>
         <li><strong>Place:</strong> Each captain places 5 ships on the 10 × 10 × 2 cube board.</li>
-        <li><strong>Choose direction:</strong> Cycle the placement axis X, Y, or Z. Y places a ship between levels; only the 2-square Destroyer fits in that direction.</li>
+        <li><strong>Length direction:</strong> Cycle X, Y, or Z. Y places a ship between the two levels; only the 2-cube Destroyer fits.</li>
+        <li><strong>Tall ships:</strong> For the Carrier or Battleship, press <strong>Height: 2 levels</strong> before placing to make it occupy cubes on both levels. Choose X or Z for its length direction.</li>
         <li><strong>Pass:</strong> Hide the board when it is not your turn.</li>
         <li><strong>Fire:</strong> Click a cube on either level. Red means hit; pale blue means miss.</li>
-        <li><strong>Win:</strong> Sink all 17 ship cubes.</li>
+        <li><strong>Win:</strong> Hit every cube of all 5 enemy ships.</li>
       </ol>
       <button class="primary" value="close">Got it</button>
     </form>
   </dialog>
-
   <script type="module" src="game.js"></script>
 </body>
 </html>
