@@ -5,8 +5,8 @@ const SIZE = 10;
 const LEVELS = 2;
 const LEVEL_GAP = 1.35;
 const SHIPS = [
-  { name: 'Carrier', size: 5, tall: true },
-  { name: 'Battleship', size: 4, tall: true },
+  { name: 'Carrier', size: 5, canBeTall: true },
+  { name: 'Battleship', size: 4, canBeTall: true },
   { name: 'Cruiser', size: 3 },
   { name: 'Submarine', size: 3 },
   { name: 'Destroyer', size: 2 },
@@ -14,7 +14,7 @@ const SHIPS = [
 const AXES = ['X', 'Y', 'Z'];
 const state = {
   phase: 'setup', setupPlayer: 0, player: 0, axisIndex: 0, shipIndex: 0,
-  players: [makePlayer(), makePlayer()], hover: null,
+  tall: false, players: [makePlayer(), makePlayer()], hover: null,
   pendingAction: null, pendingPlayer: null,
 };
 function makePlayer() {
@@ -154,7 +154,7 @@ function updatePreview() {
   if (state.phase !== 'setup' || !state.hover || state.shipIndex >= SHIPS.length) return;
   const ship = SHIPS[state.shipIndex];
   const axis = AXES[state.axisIndex];
-  const tall = Boolean(ship.tall);
+  const tall = state.tall && ship.canBeTall;
   const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   if (!points) return;
   const valid = canPlace(state.setupPlayer, state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
@@ -164,22 +164,24 @@ function placeShip(x, y, z) {
   const ship = SHIPS[state.shipIndex];
   if (!ship) return;
   const axis = AXES[state.axisIndex];
-  const tall = Boolean(ship.tall);
+  const tall = state.tall && ship.canBeTall;
   if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis, tall)) {
-    toast(tall && axis === 'Y' ? 'Carrier and Battleship occupy both levels; choose X or Z for their direction.' : 'That ship will not fit there');
+    toast(tall && axis === 'Y' ? 'Tall mode spans both levels; choose X or Z for the ship direction.' : 'That ship will not fit there');
     return;
   }
   const shipCells = candidateCells(x, y, z, ship.size, axis, tall);
   state.players[state.setupPlayer].ships.push({ ...ship, axis, tall, cells: shipCells, hits: 0 });
   drawShips(state.setupPlayer);
   state.shipIndex++;
+  state.tall = false;
   renderShipList();
+  updateTallButton();
   if (state.shipIndex === SHIPS.length) {
     document.querySelector('#setupMessage').textContent = 'All ships placed! Press Ready when you are set.';
     document.querySelector('#readyBtn').disabled = false;
   } else {
     const nextShip = SHIPS[state.shipIndex];
-    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes${nextShip.tall ? ', 2 levels high' : ''}). Choose X, Y, or Z.`;
+    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes). Choose X, Y, or Z.`;
   }
   updatePreview();
 }
@@ -292,7 +294,7 @@ function renderShipList() {
   SHIPS.forEach((ship, index) => {
     const item = document.createElement('div');
     item.className = `ship-chip${index < state.shipIndex ? ' done' : index === state.shipIndex ? ' active' : ''}`;
-    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}${ship.tall ? ' · 2 levels' : ''}`;
+    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}`;
     list.appendChild(item);
   });
   document.querySelector('#setupProgress').style.setProperty('--progress', `${(state.shipIndex / SHIPS.length) * 100}%`);
@@ -351,9 +353,88 @@ function updateAxisButton() {
   const axis = AXES[state.axisIndex];
   document.querySelector('#axisBtn').textContent = `Length direction: ${axis} ${axis === 'X' ? '→' : axis === 'Y' ? '↕' : '↗'}`;
 }
+function updateTallButton() {
+  const ship = SHIPS[state.shipIndex];
+  const button = document.querySelector('#tallBtn');
+  button.classList.toggle('hidden', !ship?.canBeTall);
+  button.textContent = `Height: ${state.tall ? '2 levels' : '1 level'}`;
+  button.setAttribute('aria-pressed', String(state.tall));
+}
+
+// Add coordinate forms dynamically so the existing HTML and click-to-play UI stay intact.
+function parseCoordinate(value) {
+  const match = value.trim().match(/^Y([12])\s*([A-J])\s*(10|[1-9])$/i);
+  if (!match) return null;
+  return {
+    y: Number(match[1]) - 1,
+    z: match[2].toUpperCase().charCodeAt(0) - 65,
+    x: Number(match[3]) - 1,
+  };
+}
+function addCoordinateForm(panel, inputId, labelText, buttonText, onCoordinate) {
+  const form = document.createElement('form');
+  form.className = 'coordinate-form';
+  form.style.cssText = 'display:grid;gap:6px;margin:10px 0;text-align:left';
+  const label = document.createElement('label');
+  label.htmlFor = inputId;
+  label.textContent = labelText;
+  const controlsRow = document.createElement('div');
+  controlsRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+  const input = document.createElement('input');
+  input.id = inputId;
+  input.type = 'text';
+  input.placeholder = 'Y1 A3';
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', `${labelText}. Format: Y1 A3`);
+  input.style.cssText = 'min-width:110px;flex:1;padding:10px;border:1px solid #9bb9c8;border-radius:8px;font:inherit';
+  const button = document.createElement('button');
+  button.type = 'submit';
+  button.className = 'secondary';
+  button.textContent = buttonText;
+  controlsRow.append(input, button);
+  const help = document.createElement('small');
+  help.textContent = 'Format: level Y1–Y2, row A–J, column 1–10 (example: Y1 A3)';
+  form.append(label, controlsRow, help);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const point = parseCoordinate(input.value);
+    if (!point) {
+      toast('Enter a coordinate like Y1 A3.');
+      input.focus();
+      return;
+    }
+    onCoordinate(point);
+    input.select();
+  });
+  panel.insertBefore(form, panel.children[1] || null);
+}
+addCoordinateForm(
+  document.querySelector('#setupPanel'),
+  'setupCoordinate',
+  'Or enter a starting coordinate',
+  'Place ship',
+  ({ x, y, z }) => {
+    state.hover = cells[cellIndex(x, y, z)].userData;
+    updatePreview();
+    placeShip(x, y, z);
+  },
+);
+addCoordinateForm(
+  document.querySelector('#gamePanel'),
+  'fireCoordinate',
+  'Or enter a coordinate to fire at',
+  'Fire',
+  ({ x, y, z }) => fire(x, y, z),
+);
+
 document.querySelector('#axisBtn').addEventListener('click', () => {
   state.axisIndex = (state.axisIndex + 1) % AXES.length;
   updateAxisButton();
+  updatePreview();
+});
+document.querySelector('#tallBtn').addEventListener('click', () => {
+  state.tall = !state.tall;
+  updateTallButton();
   updatePreview();
 });
 document.querySelector('#readyBtn').addEventListener('click', () => {
@@ -380,13 +461,15 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.setupPlayer = 1;
     state.shipIndex = 0;
     state.axisIndex = 0;
+    state.tall = false;
     state.phase = 'setup';
     document.querySelector('#setupPanel').classList.remove('hidden');
     document.querySelector('#setupTitle').textContent = 'Captain 2, place your ships';
-    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship are 2 levels high.';
+    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.';
     document.querySelector('#readyBtn').disabled = true;
     renderShipList();
     updateAxisButton();
+    updateTallButton();
     resetPreview();
     return;
   }
@@ -420,6 +503,7 @@ window.addEventListener('resize', resize);
 resize();
 renderShipList();
 updateAxisButton();
+updateTallButton();
 function animate() {
   window.requestAnimationFrame(animate);
   controls.update();
