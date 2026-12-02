@@ -154,7 +154,6 @@ function updatePreview() {
   if (state.phase !== 'setup' || !state.hover || state.shipIndex >= SHIPS.length) return;
   const ship = SHIPS[state.shipIndex];
   const axis = AXES[state.axisIndex];
-  // Carrier and Battleship always occupy matching cells on both levels.
   const tall = Boolean(ship.canBeTall);
   const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   if (!points) return;
@@ -165,7 +164,6 @@ function placeShip(x, y, z) {
   const ship = SHIPS[state.shipIndex];
   if (!ship) return;
   const axis = AXES[state.axisIndex];
-  // Do not let the optional height control reduce these two ships to one level.
   const tall = Boolean(ship.canBeTall);
   if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis, tall)) {
     toast(tall && axis === 'Y' ? 'Carrier and Battleship span both levels; choose X or Z for the length direction.' : 'That ship will not fit there');
@@ -302,8 +300,11 @@ function renderShipList() {
   document.querySelector('#setupProgress').style.setProperty('--progress', `${(state.shipIndex / SHIPS.length) * 100}%`);
 }
 function fire(x, y, z) {
+  // Lock the turn synchronously so rapid clicks or coordinate submissions cannot fire twice.
+  if (state.phase !== 'game') return;
   const shots = state.players[state.player].shots;
   if (shots[y][z][x]) { toast('You already fired at that cube'); return; }
+  state.phase = 'resolving';
   const targetPlayer = 1 - state.player;
   let hit = false;
   let sunkShip = null;
