@@ -154,7 +154,8 @@ function updatePreview() {
   if (state.phase !== 'setup' || !state.hover || state.shipIndex >= SHIPS.length) return;
   const ship = SHIPS[state.shipIndex];
   const axis = AXES[state.axisIndex];
-  const tall = state.tall && ship.canBeTall;
+  // Carrier and Battleship always occupy matching cells on both levels.
+  const tall = Boolean(ship.canBeTall);
   const points = candidateCells(state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
   if (!points) return;
   const valid = canPlace(state.setupPlayer, state.hover.x, state.hover.y, state.hover.z, ship.size, axis, tall);
@@ -164,9 +165,10 @@ function placeShip(x, y, z) {
   const ship = SHIPS[state.shipIndex];
   if (!ship) return;
   const axis = AXES[state.axisIndex];
-  const tall = state.tall && ship.canBeTall;
+  // Do not let the optional height control reduce these two ships to one level.
+  const tall = Boolean(ship.canBeTall);
   if (!canPlace(state.setupPlayer, x, y, z, ship.size, axis, tall)) {
-    toast(tall && axis === 'Y' ? 'Tall mode spans both levels; choose X or Z for the ship direction.' : 'That ship will not fit there');
+    toast(tall && axis === 'Y' ? 'Carrier and Battleship span both levels; choose X or Z for the length direction.' : 'That ship will not fit there');
     return;
   }
   const shipCells = candidateCells(x, y, z, ship.size, axis, tall);
@@ -181,7 +183,7 @@ function placeShip(x, y, z) {
     document.querySelector('#readyBtn').disabled = false;
   } else {
     const nextShip = SHIPS[state.shipIndex];
-    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes). Choose X, Y, or Z.`;
+    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes${nextShip.canBeTall ? ', spans both levels' : ''}). Choose X, Y, or Z.`;
   }
   updatePreview();
 }
@@ -294,7 +296,7 @@ function renderShipList() {
   SHIPS.forEach((ship, index) => {
     const item = document.createElement('div');
     item.className = `ship-chip${index < state.shipIndex ? ' done' : index === state.shipIndex ? ' active' : ''}`;
-    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}`;
+    item.textContent = `${index < state.shipIndex ? '✓ ' : ''}${ship.name} · ${ship.size}${ship.canBeTall ? ' · 2 levels' : ''}`;
     list.appendChild(item);
   });
   document.querySelector('#setupProgress').style.setProperty('--progress', `${(state.shipIndex / SHIPS.length) * 100}%`);
@@ -357,8 +359,9 @@ function updateTallButton() {
   const ship = SHIPS[state.shipIndex];
   const button = document.querySelector('#tallBtn');
   button.classList.toggle('hidden', !ship?.canBeTall);
-  button.textContent = `Height: ${state.tall ? '2 levels' : '1 level'}`;
-  button.setAttribute('aria-pressed', String(state.tall));
+  button.textContent = ship?.canBeTall ? 'Height: 2 levels (required)' : 'Height: 1 level';
+  button.disabled = Boolean(ship?.canBeTall);
+  button.setAttribute('aria-pressed', String(Boolean(ship?.canBeTall)));
 }
 
 // Add coordinate forms dynamically so the existing HTML and click-to-play UI stay intact.
@@ -432,11 +435,6 @@ document.querySelector('#axisBtn').addEventListener('click', () => {
   updateAxisButton();
   updatePreview();
 });
-document.querySelector('#tallBtn').addEventListener('click', () => {
-  state.tall = !state.tall;
-  updateTallButton();
-  updatePreview();
-});
 document.querySelector('#readyBtn').addEventListener('click', () => {
   if (state.shipIndex !== SHIPS.length) return;
   state.phase = 'pass';
@@ -465,7 +463,7 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.phase = 'setup';
     document.querySelector('#setupPanel').classList.remove('hidden');
     document.querySelector('#setupTitle').textContent = 'Captain 2, place your ships';
-    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.';
+    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship always occupy both levels.';
     document.querySelector('#readyBtn').disabled = true;
     renderShipList();
     updateAxisButton();
