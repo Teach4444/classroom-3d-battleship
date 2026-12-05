@@ -319,14 +319,6 @@ function showPass(player) {
   document.querySelector('#passMessage').textContent = `Captain ${state.player + 1}, look away. Captain ${player + 1}, get ready to fire.`;
   clearShips(); drawShots(player);
 }
-function startBattle() {
-  state.phase = 'play'; state.player = 0;
-  document.querySelector('#passPanel').classList.add('hidden');
-  document.querySelector('#gamePanel').classList.remove('hidden');
-  document.querySelector('#turnBanner').textContent = "Captain 1's turn";
-  document.querySelector('#gameMessage').textContent = 'Choose a cube on either level to fire at.';
-  clearShips(); drawShots(0);
-}
 function endGame() {
   state.phase = 'end';
   document.querySelector('#gamePanel').classList.add('hidden');
