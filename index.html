@@ -18,12 +18,13 @@
     <section id="screen" aria-live="polite">
       <div id="fleetPanel" class="panel">
         <h2>Build your fleet</h2>
-        <p>Choose the ships students will place. Names and lengths can be customized.</p>
+        <p>Play right away with the classic fleet, or customize ships first.</p>
         <div id="fleetEditor" class="fleet-editor"></div>
         <div class="controls">
+          <button id="playDefaultBtn" class="primary" type="button">Play with default fleet</button>
           <button id="addShipBtn" class="secondary" type="button">＋ Add ship</button>
-          <button id="defaultFleetBtn" class="secondary" type="button">Restore default</button>
-          <button id="startSetupBtn" class="primary" type="button">Start placing ships</button>
+          <button id="defaultFleetBtn" class="secondary" type="button">Restore default in editor</button>
+          <button id="startSetupBtn" class="primary" type="button">Play with custom fleet</button>
         </div>
       </div>
       <div id="setupPanel" class="panel hidden">
@@ -62,8 +63,8 @@
     <form method="dialog">
       <h2>How to play 3D Sea Battle</h2>
       <ol>
-        <li><strong>Build:</strong> Customize the fleet, including ship names and lengths.</li>
-        <li><strong>Place:</strong> Each captain places all configured ships on the board.</li>
+        <li><strong>Build:</strong> Play with the default fleet or customize ship names and lengths.</li>
+        <li><strong>Place:</strong> Each captain places all ships on the board.</li>
         <li><strong>Length direction:</strong> Cycle X, Y, or Z. Y places a ship between the two levels.</li>
         <li><strong>Tall ships:</strong> Ships marked 2 levels occupy cubes on both levels. Choose X or Z for their length.</li>
         <li><strong>Pass:</strong> Hide the board when it is not your turn.</li>
@@ -73,6 +74,6 @@
       <button class="primary" value="close">Got it</button>
     </form>
   </dialog>
-  <script type="module" src="game.js"></script>
+  <script type="module" src="custom-game.js"></script>
 </body>
 </html>
