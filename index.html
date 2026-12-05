@@ -16,10 +16,20 @@
       <button id="helpBtn" class="icon-button" type="button" aria-label="How to play">?</button>
     </header>
     <section id="screen" aria-live="polite">
-      <div id="setupPanel" class="panel">
+      <div id="fleetPanel" class="panel">
+        <h2>Build your fleet</h2>
+        <p>Choose the ships students will place. Names and lengths can be customized.</p>
+        <div id="fleetEditor" class="fleet-editor"></div>
+        <div class="controls">
+          <button id="addShipBtn" class="secondary" type="button">＋ Add ship</button>
+          <button id="defaultFleetBtn" class="secondary" type="button">Restore default</button>
+          <button id="startSetupBtn" class="primary" type="button">Start placing ships</button>
+        </div>
+      </div>
+      <div id="setupPanel" class="panel hidden">
         <div id="setupProgress" class="progress"></div>
         <h2 id="setupTitle">Captain 1, place your ships</h2>
-        <p id="setupMessage">Choose a cube. Ships cannot overlap. Carrier and Battleship can be set to 2-level height.</p>
+        <p id="setupMessage">Choose a cube. Ships cannot overlap.</p>
         <div class="ship-list" id="shipList"></div>
         <div class="controls">
           <button id="axisBtn" class="secondary" type="button">Length direction: X →</button>
@@ -52,12 +62,13 @@
     <form method="dialog">
       <h2>How to play 3D Sea Battle</h2>
       <ol>
-        <li><strong>Place:</strong> Each captain places 5 ships on the 10 × 10 × 2 cube board.</li>
-        <li><strong>Length direction:</strong> Cycle X, Y, or Z. Y places a ship between the two levels; only the 2-cube Destroyer fits.</li>
-        <li><strong>Tall ships:</strong> For the Carrier or Battleship, press <strong>Height: 2 levels</strong> before placing to make it occupy cubes on both levels. Choose X or Z for its length direction.</li>
+        <li><strong>Build:</strong> Customize the fleet, including ship names and lengths.</li>
+        <li><strong>Place:</strong> Each captain places all configured ships on the board.</li>
+        <li><strong>Length direction:</strong> Cycle X, Y, or Z. Y places a ship between the two levels.</li>
+        <li><strong>Tall ships:</strong> Ships marked 2 levels occupy cubes on both levels. Choose X or Z for their length.</li>
         <li><strong>Pass:</strong> Hide the board when it is not your turn.</li>
         <li><strong>Fire:</strong> Click a cube on either level. Red means hit; pale blue means miss.</li>
-        <li><strong>Win:</strong> Hit every cube of all 5 enemy ships.</li>
+        <li><strong>Win:</strong> Hit every cube of all enemy ships.</li>
       </ol>
       <button class="primary" value="close">Got it</button>
     </form>
