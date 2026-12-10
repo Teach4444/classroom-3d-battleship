@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SIZE = 10;
 const LEVELS = 2;
-const LEVEL_GAP = 1.35 * 4;
+const LEVEL_GAP = 3.375;
 const SHIPS = [
   { name: 'Carrier', size: 5, twoLevels: true },
   { name: 'Battleship', size: 4, twoLevels: true },
