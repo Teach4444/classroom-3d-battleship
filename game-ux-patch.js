@@ -1,20 +1,19 @@
 import * as THREE from 'three';
 
-// The current page loads layered-custom-game.js. Scale the rendered board vertically
-// so its two levels are visibly separated without changing the game module itself.
+// Four-times vertical separation for Y1/Y2.
 const originalRender = THREE.WebGLRenderer.prototype.render;
-THREE.WebGLRenderer.prototype.render = function renderWithSeparatedLevels(scene, camera) {
-  if (!scene.userData.levelSpacingAdjusted) {
+THREE.WebGLRenderer.prototype.render = function renderWithWideLevels(scene, camera) {
+  if (!scene.userData.__fourTimesYSpacing) {
     scene.scale.y *= 4;
-    scene.userData.levelSpacingAdjusted = true;
+    scene.userData.__fourTimesYSpacing = true;
   }
   return originalRender.call(this, scene, camera);
 };
 
-// Ignore board clicks; ship placement and firing are coordinate-entry only.
-document.addEventListener('click', (event) => {
-  if (event.target.closest('#board')) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
-}, true);
+// Coordinate entry remains available; board clicks must not place or fire.
+const canvas = document.querySelector('#board');
+if (canvas) {
+  canvas.addEventListener('click', (event) => {
+    event.preventEvent();
+  }, true);
+}
