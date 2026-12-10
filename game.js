@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SIZE = 10;
 const LEVELS = 2;
-const LEVEL_GAP = 1.35;
+// Keep the level gap four times its original 1.35 units for easier targeting.
+const LEVEL_GAP = 1.35 * 4;
 const SHIPS = [
   { name: 'Carrier', size: 5, canBeTall: true },
   { name: 'Battleship', size: 4, canBeTall: true },
@@ -37,7 +38,7 @@ camera.position.set(13, 14, 17);
 const controls = new OrbitControls(camera, canvas);
 controls.enablePan = false;
 controls.minDistance = 13;
-controls.maxDistance = 27;
+controls.maxDistance = 30;
 controls.maxPolarAngle = Math.PI * 0.48;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x317a92, 2.1));
 const sun = new THREE.DirectionalLight(0xfff2cf, 2.8);
@@ -46,8 +47,8 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -13;
 sun.shadow.camera.right = 13;
-sun.shadow.camera.top = 15;
-sun.shadow.camera.bottom = -13;
+sun.shadow.camera.top = 18;
+sun.shadow.camera.bottom = -18;
 scene.add(sun);
 
 const boardGroup = new THREE.Group();
@@ -115,12 +116,7 @@ function updatePointer(event) {
 }
 canvas.addEventListener('pointermove', (event) => { updatePointer(event); updatePreview(); });
 canvas.addEventListener('pointerleave', () => { state.hover = null; updatePreview(); });
-canvas.addEventListener('click', (event) => {
-  updatePointer(event);
-  if (!state.hover) return;
-  if (state.phase === 'setup') placeShip(state.hover.x, state.hover.y, state.hover.z);
-  else if (state.phase === 'game') fire(state.hover.x, state.hover.y, state.hover.z);
-});
+// Board clicks intentionally do not place ships or fire: use the coordinate fields only.
 function resetPreview() {
   for (const cell of cells) {
     const { hit, miss } = cell.userData;
@@ -181,7 +177,7 @@ function placeShip(x, y, z) {
     document.querySelector('#readyBtn').disabled = false;
   } else {
     const nextShip = SHIPS[state.shipIndex];
-    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes${nextShip.canBeTall ? ', spans both levels' : ''}). Choose X, Y, or Z.`;
+    document.querySelector('#setupMessage').textContent = `Place the ${nextShip.name} (${nextShip.size} cubes${nextShip.canBeTall ? ', spans both levels' : ''}). Enter a coordinate and choose X, Y, or Z.`;
   }
   updatePreview();
 }
@@ -207,26 +203,27 @@ function makeShipModel(ship) {
   const alongX = ship.axis === 'X';
   const length = ship.size * 0.78;
   if (ship.tall) {
-    const hullSize = alongX ? [length, 1.86, 0.68] : [0.68, 1.86, length];
+    // Extend tall hull and decks across the now-wider gap between the two levels.
+    const hullSize = alongX ? [length, LEVEL_GAP + 0.5, 0.68] : [0.68, LEVEL_GAP + 0.5, length];
     addShipPart(group, new THREE.BoxGeometry(...hullSize), hull, [0, 0, 0]);
-    for (const level of [-0.66, 0.66]) {
+    for (const level of [-LEVEL_GAP / 2, LEVEL_GAP / 2]) {
       const deckSize = alongX ? [length - 0.12, 0.12, 0.62] : [0.62, 0.12, length - 0.12];
       addShipPart(group, new THREE.BoxGeometry(...deckSize), deck, [0, level, 0]);
     }
     addShipPart(group, new THREE.BoxGeometry(0.62, 0.48, 0.5), cabin, [0, 0.18, 0]);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.42, 8), dark);
-    mast.position.set(0, 0.64, 0);
+    mast.position.set(0, LEVEL_GAP / 2 + 0.28, 0);
     mast.castShadow = true;
     group.add(mast);
     if (ship.name === 'Battleship') {
       for (const side of [-0.27, 0.27]) {
         const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.14, 10), dark);
-        turret.position.set(alongX ? side : 0, 0.83, alongX ? 0 : side);
+        turret.position.set(alongX ? side : 0, LEVEL_GAP / 2 + 0.12, alongX ? 0 : side);
         turret.castShadow = true;
         group.add(turret);
       }
     } else {
-      addShipPart(group, new THREE.BoxGeometry(alongX ? length * 0.68 : 0.76, 0.04, alongX ? 0.04 : length * 0.68), cabin, [0, 0.77, 0]);
+      addShipPart(group, new THREE.BoxGeometry(alongX ? length * 0.68 : 0.76, 0.04, alongX ? 0.04 : length * 0.68), cabin, [0, LEVEL_GAP / 2 + 0.1, 0]);
     }
   } else {
     const hullSize = alongY ? [0.68, Math.max(0.9, length), 0.68] : alongX ? [length, 0.62, 0.68] : [0.68, 0.62, length];
@@ -300,7 +297,7 @@ function renderShipList() {
   document.querySelector('#setupProgress').style.setProperty('--progress', `${(state.shipIndex / SHIPS.length) * 100}%`);
 }
 function fire(x, y, z) {
-  // Lock the turn synchronously so rapid clicks or coordinate submissions cannot fire twice.
+  // Lock the turn synchronously so repeat coordinate submissions cannot fire twice.
   if (state.phase !== 'game') return;
   const shots = state.players[state.player].shots;
   if (shots[y][z][x]) { toast('You already fired at that cube'); return; }
@@ -342,7 +339,7 @@ function startBattle() {
   document.querySelector('#passPanel').classList.add('hidden');
   document.querySelector('#gamePanel').classList.remove('hidden');
   document.querySelector('#turnBanner').textContent = "Captain 1's turn";
-  document.querySelector('#gameMessage').textContent = 'Choose a cube on either level to fire at.';
+  document.querySelector('#gameMessage').textContent = 'Enter a coordinate on either level to fire.';
   clearShipMeshes();
   drawShots(state.player);
 }
@@ -365,7 +362,6 @@ function updateTallButton() {
   button.setAttribute('aria-pressed', String(Boolean(ship?.canBeTall)));
 }
 
-// Add coordinate forms dynamically so the existing HTML and click-to-play UI stay intact.
 function parseCoordinate(value) {
   const match = value.trim().match(/^Y([12])\s*([A-J])\s*(10|[1-9])$/i);
   if (!match) return null;
@@ -415,7 +411,7 @@ function addCoordinateForm(panel, inputId, labelText, buttonText, onCoordinate) 
 addCoordinateForm(
   document.querySelector('#setupPanel'),
   'setupCoordinate',
-  'Or enter a starting coordinate',
+  'Enter a starting coordinate to place the ship',
   'Place ship',
   ({ x, y, z }) => {
     state.hover = cells[cellIndex(x, y, z)].userData;
@@ -426,7 +422,7 @@ addCoordinateForm(
 addCoordinateForm(
   document.querySelector('#gamePanel'),
   'fireCoordinate',
-  'Or enter a coordinate to fire at',
+  'Enter a coordinate to fire at',
   'Fire',
   ({ x, y, z }) => fire(x, y, z),
 );
@@ -464,7 +460,7 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.phase = 'setup';
     document.querySelector('#setupPanel').classList.remove('hidden');
     document.querySelector('#setupTitle').textContent = 'Captain 2, place your ships';
-    document.querySelector('#setupMessage').textContent = 'Choose a cube. Ships cannot overlap. Carrier and Battleship always occupy both levels.';
+    document.querySelector('#setupMessage').textContent = 'Enter coordinates to place ships. Carrier and Battleship occupy both levels.';
     document.querySelector('#readyBtn').disabled = true;
     renderShipList();
     updateAxisButton();
@@ -478,7 +474,7 @@ document.querySelector('#passBtn').addEventListener('click', () => {
     state.phase = 'game';
     document.querySelector('#gamePanel').classList.remove('hidden');
     document.querySelector('#turnBanner').textContent = `Captain ${state.player + 1}'s turn`;
-    document.querySelector('#gameMessage').textContent = 'Choose a cube on either level to fire at.';
+    document.querySelector('#gameMessage').textContent = 'Enter a coordinate on either level to fire.';
     drawShots(state.player);
   }
 });
