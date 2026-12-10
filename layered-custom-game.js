@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SIZE = 10;
 const LEVELS = 2;
-const LEVEL_GAP = 9.375;
+const LEVEL_GAP = 3.375;
 const EDITOR_SIZE = 5;
 const DEFAULTS = [
   { name: 'Carrier', lengths: [5, 5] },
