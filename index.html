@@ -16,31 +16,21 @@
       <button id="helpBtn" class="icon-button" type="button" aria-label="How to play">?</button>
     </header>
     <section id="screen" aria-live="polite">
-      <div id="fleetPanel" class="panel">
-        <h2>Build your fleet</h2>
-        <p>Draw a separate footprint for Y1 and Y2, or play with the default fleet.</p>
-        <div id="fleetEditor" class="fleet-editor"></div>
-        <div class="controls">
-          <button id="playDefaultBtn" class="primary" type="button">Play with default fleet</button>
-          <button id="addShipBtn" class="secondary" type="button">＋ Add ship</button>
-          <button id="defaultFleetBtn" class="secondary" type="button">Restore default</button>
-          <button id="startSetupBtn" class="primary" type="button">Play with custom fleet</button>
-        </div>
-      </div>
-      <div id="setupPanel" class="panel hidden">
+      <div id="fleetPanel" class="panel hidden"></div>
+      <div id="setupPanel" class="panel">
         <div id="setupProgress" class="progress"></div>
         <h2 id="setupTitle">Captain 1, place your ships</h2>
-        <p id="setupMessage">Choose a starting cube. Yellow previews every occupied square on Y1 and Y2.</p>
+        <p id="setupMessage">Enter a coordinate to place each ship. Carrier and Battleship occupy both levels.</p>
         <div class="ship-list" id="shipList"></div>
         <div class="controls">
-          <button id="axisBtn" class="secondary" type="button">Rotate footprint: X →</button>
+          <button id="axisBtn" class="secondary" type="button">Length direction: X →</button>
           <button id="readyBtn" class="primary" type="button" disabled>Ready — hide my ships</button>
         </div>
-        <p class="axis-help">X = across · Z = away from you · The Y1/Y2 grids can have different shapes</p>
+        <p class="axis-help">X = across · Y = between the 2 levels · Z = away from you</p>
       </div>
       <div id="gamePanel" class="panel hidden">
         <div class="turn-banner" id="turnBanner">Captain 1's turn</div>
-        <p id="gameMessage">Choose a cube to fire at.</p>
+        <p id="gameMessage">Enter a coordinate to fire at.</p>
         <div class="scoreboard"><span id="p1Score">Captain 1: sink all ship cubes</span><span id="p2Score">Captain 2: sink all ship cubes</span></div>
       </div>
       <div id="passPanel" class="panel hidden">
@@ -62,17 +52,17 @@
     <form method="dialog">
       <h2>How to play 3D Sea Battle</h2>
       <ol>
-        <li><strong>Build:</strong> For each ship, draw one 5 × 5 footprint on Y1 and one on Y2.</li>
-        <li><strong>Customize:</strong> Y1 and Y2 may contain different shapes or square counts. Leave a level empty if needed.</li>
-        <li><strong>Place:</strong> Each captain places all configured ships on the board.</li>
-        <li><strong>Rotate:</strong> Use X or Z to rotate a ship's complete Y1/Y2 design.</li>
+        <li><strong>Place:</strong> Enter coordinates for each of the 5 ships.</li>
+        <li><strong>Coordinate format:</strong> Use Y1 or Y2, a row A–J, and a column 1–10, such as Y1 A3.</li>
+        <li><strong>Length direction:</strong> Cycle X, Y, or Z. Y places a ship between the two levels.</li>
+        <li><strong>Tall ships:</strong> Carrier and Battleship automatically occupy both levels.</li>
         <li><strong>Pass:</strong> Hide the board when it is not your turn.</li>
-        <li><strong>Fire:</strong> Click a cube on either level. Red means hit; pale blue means miss.</li>
+        <li><strong>Fire:</strong> Enter a coordinate and press Fire. Red means hit; pale blue means miss.</li>
         <li><strong>Win:</strong> Hit every cube of all enemy ships.</li>
       </ol>
       <button class="primary" value="close">Got it</button>
     </form>
   </dialog>
-  <script type="module" src="layered-custom-game.js"></script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
